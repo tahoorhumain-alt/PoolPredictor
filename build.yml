@@ -1,0 +1,52 @@
+name: Build APK
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake required by app/build.gradle
+        run: |
+          sdkmanager --install "ndk;22.1.7171670" "cmake;3.22.1" "platforms;android-33" "build-tools;33.0.2"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build release APK
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Build debug APK (signed with debug key, installable as-is)
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PoolPredictor-release-unsigned
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PoolPredictor-debug
+          path: app/build/outputs/apk/debug/*.apk
