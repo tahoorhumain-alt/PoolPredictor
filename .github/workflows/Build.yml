@@ -20,16 +20,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install NDK and CMake required by app/build.gradle
+        shell: bash
         run: |
           mkdir -p logs
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --licenses > logs/licenses.log 2>&1 || true
           sdkmanager --install "ndk;22.1.7171670" "cmake;3.22.1" "platforms;android-33" "build-tools;33.0.2" 2>&1 | tee logs/sdkmanager.log
 
       - name: Print environment info
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           {
             echo "== java =="; java -version 2>&1
             echo "== ANDROID_HOME =="; echo "$ANDROID_HOME"
