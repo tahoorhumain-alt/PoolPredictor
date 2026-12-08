@@ -25,7 +25,17 @@ jobs:
 
       - name: Install NDK and CMake required by app/build.gradle
         run: |
-          sdkmanager --install "ndk;22.1.7171670" "cmake;3.22.1" "platforms;android-33" "build-tools;33.0.2"
+          mkdir -p logs
+          sdkmanager --install "ndk;22.1.7171670" "cmake;3.22.1" "platforms;android-33" "build-tools;33.0.2" 2>&1 | tee logs/sdkmanager.log
+
+      - name: Print environment info
+        run: |
+          {
+            echo "== java =="; java -version 2>&1
+            echo "== ANDROID_HOME =="; echo "$ANDROID_HOME"
+            echo "== installed SDK packages =="; sdkmanager --list_installed 2>&1
+            echo "== project files =="; ls -la
+          } 2>&1 | tee logs/env.log
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -34,10 +44,32 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build release APK
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon --stacktrace --info 2>&1 | tee logs/build-release.log; exit "${PIPESTATUS[0]}"
+        shell: bash
 
       - name: Build debug APK (signed with debug key, installable as-is)
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --stacktrace --info 2>&1 | tee logs/build-debug.log; exit "${PIPESTATUS[0]}"
+        shell: bash
+
+      - name: Show last 80 lines of log on failure
+        if: failure()
+        run: |
+          for f in logs/build-release.log logs/build-debug.log; do
+            [ -f "$f" ] && { echo "===== $f (tail) ====="; tail -n 80 "$f"; }
+          done
+        shell: bash
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            logs/
+            **/build/reports/**
+            **/hs_err_pid*.log
+            **/.cxx/**/*.log
+          if-no-files-found: ignore
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
